@@ -1,0 +1,21 @@
+services:
+  tallymark:
+    build: .
+    image: tallymark:0.1.0
+    ports:
+      - "8080:8080"
+    environment:
+      TALLYMARK_DB: /data/tallymark.db
+      TALLYMARK_WORKER_ENABLED: "true"
+      TALLYMARK_WORKER_INTERVAL: "1.0"
+      TALLYMARK_LATE_GRACE_SECONDS: "7200"
+      TALLYMARK_RATE_LIMIT_PER_MIN: "3000"
+      TALLYMARK_RATE_LIMIT_BURST: "300"
+    volumes:
+      - ./data:/data
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/healthz', timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3

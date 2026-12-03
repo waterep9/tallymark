@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Tallymark · 用量计量与计费结算</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%232f6feb'/%3E%3Cpath d='M9 8v16M15 8v16M21 8v10M21 22v2' stroke='white' stroke-width='2.5' stroke-linecap='round'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="logo">▮▮</span>
+      <div>
+        <h1>Tallymark</h1>
+        <p>用量计量 · 配额治理 · 计费结算</p>
+      </div>
+    </div>
+    <div class="token-box">
+      <input id="token" type="password" placeholder="粘贴访问令牌 tk_xxx.yyy" autocomplete="off" />
+      <button id="save-token" class="btn primary">连接</button>
+      <span id="conn" class="pill muted">未连接</span>
+    </div>
+  </header>
+
+  <nav class="tabs" id="tabs">
+    <button data-panel="overview" class="active">概览</button>
+    <button data-panel="ingest">计量写入</button>
+    <button data-panel="usage">用量与配额</button>
+    <button data-panel="billing">计费结算</button>
+    <button data-panel="reconcile">对账</button>
+    <button data-panel="ops">任务与审计</button>
+  </nav>
+
+  <main>
+    <section id="panel-overview" class="panel active">
+      <div class="kpis" id="kpis"></div>
+      <div class="grid two">
+        <div class="card">
+          <h2>本期收入构成</h2>
+          <div id="revenue" class="bars"></div>
+        </div>
+        <div class="card">
+          <h2>系统状态</h2>
+          <dl class="facts" id="facts"></dl>
+        </div>
+      </div>
+      <div class="card">
+        <h2>调度器最近一次结算</h2>
+        <pre id="latest-run" class="code">暂无结算记录</pre>
+      </div>
+    </section>
+
+    <section id="panel-ingest" class="panel">
+      <div class="grid two">
+        <div class="card">
+          <h2>写入用量事件</h2>
+          <form id="event-form" class="form">
+            <label>账户 <select id="ev-account"></select></label>
+            <label>计量项 <select id="ev-meter"></select></label>
+            <label>数量 <input id="ev-qty" type="number" value="120" min="1" /></label>
+            <label>发生时间 <input id="ev-at" type="text" /></label>
+            <label>事件 ID <input id="ev-id" type="text" /></label>
+            <div class="row">
+              <button class="btn primary" type="submit">提交事件</button>
+              <button class="btn" type="button" id="ev-random">随机一条</button>
+            </div>
+          </form>
+          <p class="hint">同一 event_id 重复提交会被幂等吸收；超过硬限会返回 429 且不落库。</p>
+        </div>
+        <div class="card">
+          <h2>最近事件</h2>
+          <div class="table-wrap"><table id="events-table"></table></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="panel-usage" class="panel">
+      <div class="card">
+        <div class="toolbar">
+          <label>账户 <select id="usage-account"></select></label>
+          <label>计量项 <select id="usage-meter"></select></label>
+          <label>起始 <input id="usage-start" type="text" /></label>
+          <button class="btn primary" id="usage-load">查询</button>
+        </div>
+        <div id="usage-bars" class="bars tall"></div>
+      </div>
+      <div class="card">
+        <h2>配额水位</h2>
+        <div class="table-wrap"><table id="quota-table"></table></div>
+      </div>
+    </section>
+
+    <section id="panel-billing" class="panel">
+      <div class="grid two">
+        <div class="card">
+          <h2>价格手册</h2>
+          <div id="books" class="stack"></div>
+        </div>
+        <div class="card">
+          <h2>定价试算</h2>
+          <div class="toolbar">
+            <label>版本 <select id="quote-version"></select></label>
+            <label>计量项 <select id="quote-meter"></select></label>
+            <label>数量 <input id="quote-qty" type="number" value="2000" min="0" /></label>
+            <button class="btn primary" id="quote-run">试算</button>
+          </div>
+          <pre id="quote-result" class="code">输入数量后点击试算</pre>
+        </div>
+      </div>
+      <div class="card">
+        <div class="toolbar">
+          <label>结算账期 <input id="settle-period" type="text" /></label>
+          <button class="btn primary" id="settle-run">执行结算</button>
+          <button class="btn" id="close-windows">关闭到期窗口</button>
+          <span id="settle-msg" class="hint"></span>
+        </div>
+      </div>
+      <div class="card">
+        <h2>账单</h2>
+        <div class="table-wrap"><table id="invoices-table"></table></div>
+        <pre id="invoice-detail" class="code small">选择一张账单查看行项目与定价快照</pre>
+      </div>
+    </section>
+
+    <section id="panel-reconcile" class="panel">
+      <div class="card">
+        <div class="toolbar">
+          <label>账期 <input id="rec-period" type="text" /></label>
+          <button class="btn primary" id="rec-run">运行对账</button>
+          <span id="rec-verdict" class="pill muted">未运行</span>
+        </div>
+        <div id="rec-checks" class="checks"></div>
+        <div class="table-wrap"><table id="rec-table"></table></div>
+        <pre id="rec-late" class="code small"></pre>
+      </div>
+    </section>
+
+    <section id="panel-ops" class="panel">
+      <div class="grid two">
+        <div class="card">
+          <h2>任务队列</h2>
+          <div class="table-wrap"><table id="jobs-table"></table></div>
+        </div>
+        <div class="card">
+          <h2>审计链</h2>
+          <p id="audit-state" class="hint"></p>
+          <div class="table-wrap"><table id="audit-table"></table></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="toast" class="toast"></div>
+  <script src="/static/app.js"></script>
+</body>
+</html>
